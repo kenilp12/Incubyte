@@ -8,6 +8,7 @@ export default function MyBookingsPage() {
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
   const [cancellingId, setCancellingId] = useState(null);
 
   useEffect(() => {
@@ -20,10 +21,12 @@ export default function MyBookingsPage() {
 
   const handleCancel = async (bookingId) => {
     setError('');
+    setSuccess('');
     setCancellingId(bookingId);
     try {
       const updated = await bookingApi.cancelBooking(bookingId);
       setBookings((prev) => prev.map((b) => (b.id === bookingId ? updated : b)));
+      setSuccess(`Booking #${bookingId} cancelled and seats restored.`);
     } catch (err) {
       setError(extractApiError(err, 'Failed to cancel booking'));
     } finally {
@@ -40,7 +43,9 @@ export default function MyBookingsPage() {
       <div className="mb-6 flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">My Bookings</h1>
-          <p className="mt-1 text-sm text-slate-500">View your ticket reservations and cancel if plans change.</p>
+          <p className="mt-1 text-sm text-slate-500">
+            View your ticket reservations and cancel eligible upcoming bookings.
+          </p>
         </div>
         <Link
           to="/"
@@ -49,6 +54,19 @@ export default function MyBookingsPage() {
           Browse Events
         </Link>
       </div>
+
+      {success && (
+        <div className="mb-4 flex items-center justify-between gap-3 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+          <span>{success}</span>
+          <button
+            type="button"
+            onClick={() => setSuccess('')}
+            className="font-semibold text-emerald-700 hover:text-emerald-900"
+          >
+            ✕
+          </button>
+        </div>
+      )}
 
       <ErrorBanner message={error} onDismiss={() => setError('')} />
 
@@ -67,6 +85,9 @@ export default function MyBookingsPage() {
         <div className="space-y-4">
           {bookings.map((booking) => {
             const isConfirmed = booking.status === 'CONFIRMED';
+            const isPast = new Date(booking.eventDateTime) <= new Date();
+            const canCancel = isConfirmed && !isPast;
+
             return (
               <div
                 key={booking.id}
@@ -75,7 +96,7 @@ export default function MyBookingsPage() {
                 <div>
                   <div className="flex flex-wrap items-center gap-2.5">
                     <span className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-xs font-semibold text-slate-700">
-                      {booking.bookingReference}
+                      #{booking.id} • {booking.eventCode}
                     </span>
                     <span
                       className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
@@ -90,19 +111,20 @@ export default function MyBookingsPage() {
 
                   <h2 className="mt-2 text-lg font-semibold text-slate-900">
                     <Link to={`/events/${booking.eventId}`} className="hover:text-indigo-600">
-                      {booking.eventTitle}
+                      {booking.eventName}
                     </Link>
                   </h2>
                   <p className="text-sm text-slate-500">
-                    {booking.eventVenue} • {formatDateTime(booking.eventDate)}
+                    {booking.eventVenue} • {formatDateTime(booking.eventDateTime)}
                   </p>
                   <p className="mt-2 text-sm text-slate-700">
-                    Seats: <span className="font-semibold">{booking.seatsBooked}</span> • Total:{' '}
-                    <span className="font-semibold">{formatCurrency(booking.totalAmount)}</span>
+                    Tickets: <span className="font-semibold">{booking.numberOfTickets}</span> • Total:{' '}
+                    <span className="font-semibold">{formatCurrency(booking.totalPrice)}</span> • Booked:{' '}
+                    {formatDateTime(booking.bookingDateTime)}
                   </p>
                 </div>
 
-                {isConfirmed && (
+                {canCancel ? (
                   <button
                     type="button"
                     disabled={cancellingId === booking.id}
@@ -111,6 +133,12 @@ export default function MyBookingsPage() {
                   >
                     {cancellingId === booking.id ? 'Cancelling...' : 'Cancel Booking'}
                   </button>
+                ) : (
+                  isConfirmed && (
+                    <span className="self-start text-xs font-medium text-slate-400 sm:self-center">
+                      Event started
+                    </span>
+                  )
                 )}
               </div>
             );

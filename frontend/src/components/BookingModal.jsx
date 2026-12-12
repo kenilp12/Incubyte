@@ -5,21 +5,18 @@ import { extractApiError, formatCurrency } from '../utils/formatters';
 
 export default function BookingModal({ event, onClose, onBooked }) {
   const maxBookable = Math.min(20, event.availableSeats);
-  const [seatsBooked, setSeatsBooked] = useState(1);
+  const [numberOfTickets, setNumberOfTickets] = useState(1);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
-  const totalAmount = Number(event.price) * seatsBooked;
+  const totalPrice = Number(event.ticketPrice) * numberOfTickets;
 
   const handleConfirm = async (e) => {
     e.preventDefault();
     setError('');
     setSubmitting(true);
     try {
-      const booking = await bookingApi.createBooking({
-        eventId: event.id,
-        seatsBooked: Number(seatsBooked),
-      });
+      const booking = await bookingApi.bookEvent(event.id, Number(numberOfTickets));
       onBooked(booking);
     } catch (err) {
       setError(extractApiError(err, 'Could not complete booking'));
@@ -34,7 +31,9 @@ export default function BookingModal({ event, onClose, onBooked }) {
         <div className="flex items-start justify-between gap-4">
           <div>
             <h2 className="text-lg font-bold text-slate-900">Book Tickets</h2>
-            <p className="mt-0.5 text-sm text-slate-500">{event.title}</p>
+            <p className="mt-0.5 text-sm text-slate-500">
+              {event.name} ({event.eventCode})
+            </p>
           </div>
           <button
             type="button"
@@ -50,29 +49,31 @@ export default function BookingModal({ event, onClose, onBooked }) {
 
           <form onSubmit={handleConfirm} className="space-y-4">
             <div>
-              <label htmlFor="seatsBooked" className="block text-sm font-medium text-slate-700">
-                Number of seats (max {maxBookable})
+              <label htmlFor="numberOfTickets" className="block text-sm font-medium text-slate-700">
+                Number of tickets (max {maxBookable})
               </label>
               <input
-                id="seatsBooked"
+                id="numberOfTickets"
                 type="number"
                 min={1}
                 max={maxBookable}
                 required
-                value={seatsBooked}
-                onChange={(e) => setSeatsBooked(Math.max(1, Math.min(maxBookable, Number(e.target.value) || 1)))}
+                value={numberOfTickets}
+                onChange={(e) =>
+                  setNumberOfTickets(Math.max(1, Math.min(maxBookable, Number(e.target.value) || 1)))
+                }
                 className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100"
               />
             </div>
 
             <div className="rounded-xl bg-slate-50 p-4 text-sm">
               <div className="flex justify-between text-slate-600">
-                <span>Price per seat</span>
-                <span>{formatCurrency(event.price)}</span>
+                <span>Price per ticket</span>
+                <span>{formatCurrency(event.ticketPrice)}</span>
               </div>
               <div className="mt-2 flex justify-between border-t border-slate-200 pt-2 font-semibold text-slate-900">
-                <span>Total Amount</span>
-                <span>{formatCurrency(totalAmount)}</span>
+                <span>Total Price</span>
+                <span>{formatCurrency(totalPrice)}</span>
               </div>
             </div>
 

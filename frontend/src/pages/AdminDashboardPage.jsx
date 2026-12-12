@@ -10,12 +10,13 @@ import {
 } from '../utils/formatters';
 
 const EMPTY_FORM = {
-  title: '',
-  description: '',
+  eventCode: '',
+  name: '',
   venue: '',
-  eventDate: '',
+  category: '',
+  eventDateTime: '',
+  ticketPrice: '499.00',
   totalSeats: 50,
-  price: '499.00',
 };
 
 export default function AdminDashboardPage() {
@@ -24,10 +25,14 @@ export default function AdminDashboardPage() {
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
 
   const [form, setForm] = useState(EMPTY_FORM);
   const [editingId, setEditingId] = useState(null);
   const [saving, setSaving] = useState(false);
+
+  const [seatsToAdd, setSeatsToAdd] = useState({});
+  const [addingSeatsId, setAddingSeatsId] = useState(null);
 
   const loadData = async () => {
     setLoading(true);
@@ -51,14 +56,17 @@ export default function AdminDashboardPage() {
   }, []);
 
   const handleEdit = (event) => {
+    setError('');
+    setSuccess('');
     setEditingId(event.id);
     setForm({
-      title: event.title,
-      description: event.description || '',
+      eventCode: event.eventCode,
+      name: event.name,
       venue: event.venue,
-      eventDate: toDateTimeLocalInput(event.eventDate),
+      category: event.category,
+      eventDateTime: toDateTimeLocalInput(event.eventDateTime),
+      ticketPrice: String(event.ticketPrice),
       totalSeats: event.totalSeats,
-      price: String(event.price),
     });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -71,22 +79,26 @@ export default function AdminDashboardPage() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+    setSuccess('');
     setSaving(true);
 
     const payload = {
-      title: form.title,
-      description: form.description,
+      eventCode: form.eventCode,
+      name: form.name,
       venue: form.venue,
-      eventDate: form.eventDate.length === 16 ? `${form.eventDate}:00` : form.eventDate,
+      category: form.category,
+      eventDateTime: form.eventDateTime.length === 16 ? `${form.eventDateTime}:00` : form.eventDateTime,
+      ticketPrice: Number(form.ticketPrice),
       totalSeats: Number(form.totalSeats),
-      price: Number(form.price),
     };
 
     try {
       if (editingId) {
         await eventApi.updateEvent(editingId, payload);
+        setSuccess(`Event "${payload.name}" updated.`);
       } else {
         await eventApi.createEvent(payload);
+        setSuccess(`Event "${payload.name}" created.`);
       }
       handleCancelEdit();
       await loadData();
@@ -97,13 +109,38 @@ export default function AdminDashboardPage() {
     }
   };
 
-  const handleDelete = async (id) => {
+  const handleDelete = async (event) => {
     setError('');
+    setSuccess('');
     try {
-      await eventApi.deleteEvent(id);
-      setEvents((prev) => prev.filter((item) => item.id !== id));
+      await eventApi.deleteEvent(event.id);
+      setEvents((prev) => prev.filter((item) => item.id !== event.id));
+      setSuccess(`Event "${event.name}" deleted.`);
     } catch (err) {
       setError(extractApiError(err, 'Could not delete event'));
+    }
+  };
+
+  const handleAddSeats = async (e, event) => {
+    e.preventDefault();
+    setError('');
+    setSuccess('');
+    const count = Number(seatsToAdd[event.id]);
+    if (!Number.isInteger(count) || count < 1) {
+      setError('Enter a valid positive number of seats to add.');
+      return;
+    }
+
+    setAddingSeatsId(event.id);
+    try {
+      const updated = await eventApi.addSeats(event.id, count);
+      setEvents((prev) => prev.map((item) => (item.id === event.id ? updated : item)));
+      setSeatsToAdd((prev) => ({ ...prev, [event.id]: '' }));
+      setSuccess(`Added ${count} seat(s) to "${updated.name}".`);
+    } catch (err) {
+      setError(extractApiError(err, 'Could not add seats'));
+    } finally {
+      setAddingSeatsId(null);
     }
   };
 
@@ -112,7 +149,9 @@ export default function AdminDashboardPage() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Admin Dashboard</h1>
-          <p className="mt-1 text-sm text-slate-500">Create events, adjust capacity, and review ticket bookings.</p>
+          <p className="mt-1 text-sm text-slate-500">
+            Create events, add seats, adjust capacity, and review ticket bookings.
+          </p>
         </div>
 
         <div className="flex rounded-lg border border-slate-200 bg-white p-1">
@@ -137,6 +176,19 @@ export default function AdminDashboardPage() {
         </div>
       </div>
 
+      {success && (
+        <div className="flex items-center justify-between gap-3 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+          <span>{success}</span>
+          <button
+            type="button"
+            onClick={() => setSuccess('')}
+            className="font-semibold text-emerald-700 hover:text-emerald-900"
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
       <ErrorBanner message={error} onDismiss={() => setError('')} />
 
       {activeTab === 'events' ? (
@@ -150,13 +202,38 @@ export default function AdminDashboardPage() {
             </h2>
 
             <div className="mt-4 space-y-3.5">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-slate-700">Event Code</label>
+                  <input
+                    type="text"
+                    required
+                    value={form.eventCode}
+                    onChange={(e) => setForm({ ...form, eventCode: e.target.value })}
+                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                    placeholder="EVT-2027-01"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700">Category</label>
+                  <input
+                    type="text"
+                    required
+                    value={form.category}
+                    onChange={(e) => setForm({ ...form, category: e.target.value })}
+                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                    placeholder="Conference"
+                  />
+                </div>
+              </div>
+
               <div>
-                <label className="block text-xs font-medium text-slate-700">Title</label>
+                <label className="block text-xs font-medium text-slate-700">Event Name</label>
                 <input
                   type="text"
                   required
-                  value={form.title}
-                  onChange={(e) => setForm({ ...form, title: e.target.value })}
+                  value={form.name}
+                  onChange={(e) => setForm({ ...form, name: e.target.value })}
                   className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
                   placeholder="Software Craftsmanship Meetup"
                 />
@@ -179,8 +256,8 @@ export default function AdminDashboardPage() {
                 <input
                   type="datetime-local"
                   required
-                  value={form.eventDate}
-                  onChange={(e) => setForm({ ...form, eventDate: e.target.value })}
+                  value={form.eventDateTime}
+                  onChange={(e) => setForm({ ...form, eventDateTime: e.target.value })}
                   className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
                 />
               </div>
@@ -198,28 +275,17 @@ export default function AdminDashboardPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700">Price (INR)</label>
+                  <label className="block text-xs font-medium text-slate-700">Ticket Price (INR)</label>
                   <input
                     type="number"
                     min="0"
                     step="0.01"
                     required
-                    value={form.price}
-                    onChange={(e) => setForm({ ...form, price: e.target.value })}
+                    value={form.ticketPrice}
+                    onChange={(e) => setForm({ ...form, ticketPrice: e.target.value })}
                     className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
                   />
                 </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-slate-700">Description</label>
-                <textarea
-                  rows={3}
-                  value={form.description}
-                  onChange={(e) => setForm({ ...form, description: e.target.value })}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
-                  placeholder="Brief agenda or highlights..."
-                />
               </div>
 
               <div className="flex gap-2 pt-2">
@@ -256,34 +322,69 @@ export default function AdminDashboardPage() {
               events.map((event) => (
                 <div
                   key={event.id}
-                  className="flex flex-col justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:flex-row sm:items-center"
+                  className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs"
                 >
-                  <div>
-                    <h3 className="font-semibold text-slate-900">{event.title}</h3>
-                    <p className="text-xs text-slate-500">
-                      {event.venue} • {formatDateTime(event.eventDate)}
-                    </p>
-                    <p className="mt-1.5 text-xs font-medium text-slate-700">
-                      Seats: {event.availableSeats} / {event.totalSeats} • Price: {formatCurrency(event.price)}
-                    </p>
+                  <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-xs font-semibold text-slate-500">
+                          {event.eventCode}
+                        </span>
+                        <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700">
+                          {event.category}
+                        </span>
+                      </div>
+                      <h3 className="mt-1 font-semibold text-slate-900">{event.name}</h3>
+                      <p className="text-xs text-slate-500">
+                        {event.venue} • {formatDateTime(event.eventDateTime)}
+                      </p>
+                      <p className="mt-1.5 text-xs font-medium text-slate-700">
+                        Seats: {event.availableSeats} / {event.totalSeats} • Price:{' '}
+                        {formatCurrency(event.ticketPrice)}
+                      </p>
+                    </div>
+
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleEdit(event)}
+                        className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(event)}
+                        className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50"
+                      >
+                        Delete
+                      </button>
+                    </div>
                   </div>
 
-                  <div className="flex gap-2">
+                  <form
+                    onSubmit={(e) => handleAddSeats(e, event)}
+                    className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3"
+                  >
+                    <input
+                      type="number"
+                      min={1}
+                      required
+                      value={seatsToAdd[event.id] ?? ''}
+                      onChange={(e) =>
+                        setSeatsToAdd((prev) => ({ ...prev, [event.id]: e.target.value }))
+                      }
+                      placeholder="Seats to add"
+                      className="w-32 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs focus:border-indigo-500 focus:outline-none"
+                    />
                     <button
-                      type="button"
-                      onClick={() => handleEdit(event)}
-                      className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                      type="submit"
+                      disabled={addingSeatsId === event.id}
+                      className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
                     >
-                      Edit
+                      {addingSeatsId === event.id ? 'Adding...' : '+ Add Seats'}
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDelete(event.id)}
-                      className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50"
-                    >
-                      Delete
-                    </button>
-                  </div>
+                  </form>
                 </div>
               ))
             )}
@@ -294,11 +395,11 @@ export default function AdminDashboardPage() {
           <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
             <thead className="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
               <tr>
-                <th className="px-4 py-3">Reference</th>
+                <th className="px-4 py-3">Booking</th>
                 <th className="px-4 py-3">Event</th>
                 <th className="px-4 py-3">Attendee</th>
-                <th className="px-4 py-3">Seats</th>
-                <th className="px-4 py-3">Total</th>
+                <th className="px-4 py-3">Tickets</th>
+                <th className="px-4 py-3">Total Price</th>
                 <th className="px-4 py-3">Status</th>
               </tr>
             </thead>
@@ -306,15 +407,15 @@ export default function AdminDashboardPage() {
               {bookings.map((booking) => (
                 <tr key={booking.id}>
                   <td className="px-4 py-3 font-mono text-xs font-semibold text-slate-700">
-                    {booking.bookingReference}
+                    #{booking.id} ({booking.eventCode})
                   </td>
-                  <td className="px-4 py-3 font-medium text-slate-900">{booking.eventTitle}</td>
+                  <td className="px-4 py-3 font-medium text-slate-900">{booking.eventName}</td>
                   <td className="px-4 py-3 text-slate-600">
                     {booking.userName} ({booking.userEmail})
                   </td>
-                  <td className="px-4 py-3 text-slate-700">{booking.seatsBooked}</td>
+                  <td className="px-4 py-3 text-slate-700">{booking.numberOfTickets}</td>
                   <td className="px-4 py-3 font-medium text-slate-900">
-                    {formatCurrency(booking.totalAmount)}
+                    {formatCurrency(booking.totalPrice)}
                   </td>
                   <td className="px-4 py-3">
                     <span

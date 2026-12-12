@@ -18,7 +18,7 @@ export function AuthProvider({ children }) {
   }, []);
 
   useEffect(() => {
-    if (!token) {
+    if (!token || user) {
       setLoading(false);
       return;
     }
@@ -43,7 +43,7 @@ export function AuthProvider({ children }) {
     return () => {
       cancelled = true;
     };
-  }, [token]);
+  }, [token, user]);
 
   const saveSession = (authData) => {
     localStorage.setItem('token', authData.token);
