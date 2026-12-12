@@ -43,11 +43,21 @@ public class Booking {
     }
 
     public Booking(User user, Event event, int numberOfTickets, BigDecimal totalPrice) {
+        this(user, event, numberOfTickets, totalPrice, LocalDateTime.now());
+    }
+
+    public Booking(
+            User user,
+            Event event,
+            int numberOfTickets,
+            BigDecimal totalPrice,
+            LocalDateTime bookingDateTime
+    ) {
         this.user = user;
         this.event = event;
         this.numberOfTickets = numberOfTickets;
         this.totalPrice = totalPrice;
-        this.bookingDateTime = LocalDateTime.now();
+        this.bookingDateTime = bookingDateTime != null ? bookingDateTime : LocalDateTime.now();
         this.status = BookingStatus.CONFIRMED;
     }
 

@@ -10,10 +10,10 @@ import com.incubyte.ticketbooking.exception.DuplicateResourceException;
 import com.incubyte.ticketbooking.exception.ResourceNotFoundException;
 import com.incubyte.ticketbooking.repository.BookingRepository;
 import com.incubyte.ticketbooking.repository.EventRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentMatchers;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.PageImpl;
@@ -21,7 +21,10 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 
@@ -34,14 +37,21 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class EventServiceImplTest {
 
+    private static final Clock FIXED_CLOCK = Clock.fixed(Instant.parse("2026-12-12T10:00:00Z"), ZoneOffset.UTC);
+    private static final LocalDateTime FIXED_NOW = LocalDateTime.now(FIXED_CLOCK);
+
     @Mock
     private EventRepository eventRepository;
 
     @Mock
     private BookingRepository bookingRepository;
 
-    @InjectMocks
     private EventServiceImpl eventService;
+
+    @BeforeEach
+    void setUp() {
+        eventService = new EventServiceImpl(eventRepository, bookingRepository, FIXED_CLOCK);
+    }
 
     private Event sampleEvent() {
         return new Event(
@@ -49,7 +59,7 @@ class EventServiceImplTest {
                 "Clean Code Live",
                 "Pune",
                 "Workshop",
-                LocalDateTime.now().plusDays(14),
+                FIXED_NOW.plusDays(14),
                 new BigDecimal("499.00"),
                 50
         );
@@ -59,7 +69,7 @@ class EventServiceImplTest {
     void getEventsUsesSearchWhenProvided() {
         Event event = sampleEvent();
         when(eventRepository.searchUpcomingEvents(
-                any(LocalDateTime.class), eq("Pune"), any(Pageable.class)
+                eq(FIXED_NOW), eq("Pune"), any(Pageable.class)
         )).thenReturn(new PageImpl<>(List.of(event)));
 
         PagedResponse<EventResponse> result = eventService.getEvents(" Pune ", 0, 10);
@@ -72,7 +82,7 @@ class EventServiceImplTest {
     @Test
     void getEventsListsUpcomingEventsWhenSearchBlank() {
         Event event = sampleEvent();
-        when(eventRepository.findByEventDateTimeAfter(any(LocalDateTime.class), any(Pageable.class)))
+        when(eventRepository.findByEventDateTimeAfter(eq(FIXED_NOW), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(event)));
 
         PagedResponse<EventResponse> result = eventService.getEvents("   ", 0, 10);

@@ -21,6 +21,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDateTime;
 
 @Service
@@ -28,17 +29,23 @@ public class EventServiceImpl implements EventService {
 
     private final EventRepository eventRepository;
     private final BookingRepository bookingRepository;
+    private final Clock clock;
 
-    public EventServiceImpl(EventRepository eventRepository, BookingRepository bookingRepository) {
+    public EventServiceImpl(
+            EventRepository eventRepository,
+            BookingRepository bookingRepository,
+            Clock clock
+    ) {
         this.eventRepository = eventRepository;
         this.bookingRepository = bookingRepository;
+        this.clock = clock;
     }
 
     @Override
     @Transactional(readOnly = true)
     public PagedResponse<EventResponse> getEvents(String search, int page, int size) {
         Pageable pageable = buildPageable(page, size);
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now(clock);
 
         Page<Event> events = (search != null && !search.isBlank())
                 ? eventRepository.searchUpcomingEvents(now, search.trim(), pageable)
@@ -64,7 +71,7 @@ public class EventServiceImpl implements EventService {
         Pageable pageable = buildPageable(page, size);
 
         Specification<Event> spec = EventSpecifications.filterUpcomingEvents(
-                LocalDateTime.now(), name, venue, category, startDate, endDate, minPrice, maxPrice
+                LocalDateTime.now(clock), name, venue, category, startDate, endDate, minPrice, maxPrice
         );
         Page<Event> events = eventRepository.findAll(spec, pageable);
         return PagedResponse.from(events.map(EventResponse::from));

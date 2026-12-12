@@ -17,8 +17,12 @@ spring:
       hibernate:
         format_sql: true
 
+  jackson:
+    deserialization:
+      accept-float-as-int: false
+
 server:
-  port: ${PORT:8080}
+  port: ${PORT:8081}
 
 app:
   jwt:
