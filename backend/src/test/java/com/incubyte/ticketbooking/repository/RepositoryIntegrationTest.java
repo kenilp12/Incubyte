@@ -43,31 +43,63 @@ class RepositoryIntegrationTest {
     }
 
     @Test
-    void searchesEventsByTitleOrVenueCaseInsensitive() {
-        eventRepository.save(new Event("Java Summit", "Tech", "Bengaluru", LocalDateTime.now().plusDays(5), 50, new BigDecimal("250.00")));
-        eventRepository.save(new Event("Jazz Night", "Music", "Mumbai Arena", LocalDateTime.now().plusDays(7), 100, new BigDecimal("750.00")));
+    void enforcesUniqueEventCodeOnEvents() {
+        eventRepository.saveAndFlush(new Event(
+                "EVT-001", "Java Summit", "Bengaluru", "Tech",
+                LocalDateTime.now().plusDays(5), new BigDecimal("250.00"), 50
+        ));
 
-        Page<Event> byTitle = eventRepository.findByTitleContainingIgnoreCaseOrVenueContainingIgnoreCase(
-                "java", "java", PageRequest.of(0, 10));
-        Page<Event> byVenue = eventRepository.findByTitleContainingIgnoreCaseOrVenueContainingIgnoreCase(
-                "mumbai", "mumbai", PageRequest.of(0, 10));
+        Event duplicateCode = new Event(
+                "EVT-001", "Another Event", "Pune", "Tech",
+                LocalDateTime.now().plusDays(6), new BigDecimal("300.00"), 40
+        );
+        assertThatThrownBy(() -> eventRepository.saveAndFlush(duplicateCode))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
 
-        assertThat(byTitle.getContent()).hasSize(1);
-        assertThat(byTitle.getContent().getFirst().getTitle()).isEqualTo("Java Summit");
+    @Test
+    void searchesUpcomingEventsByNameVenueOrCategoryCaseInsensitive() {
+        eventRepository.save(new Event(
+                "EVT-PAST", "Old Java Summit", "Bengaluru", "Technology",
+                LocalDateTime.now().minusDays(2), new BigDecimal("250.00"), 50
+        ));
+        eventRepository.save(new Event(
+                "EVT-JAVA", "Java Summit", "Bengaluru", "Technology",
+                LocalDateTime.now().plusDays(5), new BigDecimal("250.00"), 50
+        ));
+        eventRepository.save(new Event(
+                "EVT-JAZZ", "Jazz Night", "Mumbai Arena", "Music",
+                LocalDateTime.now().plusDays(7), new BigDecimal("750.00"), 100
+        ));
+
+        LocalDateTime now = LocalDateTime.now();
+        Page<Event> byName = eventRepository.searchUpcomingEvents(now, "java", PageRequest.of(0, 10));
+        Page<Event> byVenue = eventRepository.searchUpcomingEvents(now, "mumbai", PageRequest.of(0, 10));
+        Page<Event> byCategory = eventRepository.searchUpcomingEvents(now, "music", PageRequest.of(0, 10));
+
+        assertThat(byName.getContent()).hasSize(1);
+        assertThat(byName.getContent().getFirst().getName()).isEqualTo("Java Summit");
         assertThat(byVenue.getContent()).hasSize(1);
         assertThat(byVenue.getContent().getFirst().getVenue()).isEqualTo("Mumbai Arena");
+        assertThat(byCategory.getContent()).hasSize(1);
+        assertThat(byCategory.getContent().getFirst().getEventCode()).isEqualTo("EVT-JAZZ");
     }
 
     @Test
     void persistsBookingAndQueriesConfirmedStatus() {
         User user = userRepository.save(new User("Bob", "bob@example.com", "hash", Role.USER));
-        Event event = eventRepository.save(new Event("TDD Workshop", "Hands-on", "Pune", LocalDateTime.now().plusDays(3), 20, new BigDecimal("300.00")));
+        Event event = eventRepository.save(new Event(
+                "EVT-TDD", "TDD Workshop", "Pune", "Workshop",
+                LocalDateTime.now().plusDays(3), new BigDecimal("300.00"), 20
+        ));
         Booking booking = bookingRepository.save(new Booking(user, event, 2, new BigDecimal("600.00")));
 
-        List<Booking> userBookings = bookingRepository.findByUserIdOrderByCreatedAtDesc(user.getId());
+        List<Booking> userBookings = bookingRepository.findByUserIdOrderByBookingDateTimeDesc(user.getId());
 
         assertThat(userBookings).hasSize(1);
-        assertThat(userBookings.getFirst().getBookingReference()).startsWith("BK-");
+        assertThat(userBookings.getFirst().getNumberOfTickets()).isEqualTo(2);
+        assertThat(userBookings.getFirst().getTotalPrice()).isEqualByComparingTo("600.00");
+        assertThat(userBookings.getFirst().getBookingDateTime()).isNotNull();
         assertThat(bookingRepository.existsByEventIdAndStatus(event.getId(), BookingStatus.CONFIRMED)).isTrue();
 
         booking.cancel();

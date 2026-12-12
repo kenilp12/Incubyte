@@ -11,13 +11,13 @@ import java.util.Optional;
 public interface BookingRepository extends JpaRepository<Booking, Long> {
 
     @EntityGraph(attributePaths = {"event", "user"})
-    List<Booking> findByUserIdOrderByCreatedAtDesc(Long userId);
+    List<Booking> findByUserIdOrderByBookingDateTimeDesc(Long userId);
 
     @EntityGraph(attributePaths = {"event", "user"})
-    List<Booking> findByEventIdOrderByCreatedAtDesc(Long eventId);
+    List<Booking> findByEventIdOrderByBookingDateTimeDesc(Long eventId);
 
     @EntityGraph(attributePaths = {"event", "user"})
-    List<Booking> findAllByOrderByCreatedAtDesc();
+    List<Booking> findAllByOrderByBookingDateTimeDesc();
 
     @EntityGraph(attributePaths = {"event", "user"})
     Optional<Booking> findWithDetailsById(Long id);

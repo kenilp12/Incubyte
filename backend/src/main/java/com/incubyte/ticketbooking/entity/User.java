@@ -1,7 +1,6 @@
 package com.incubyte.ticketbooking.entity;
 
 import jakarta.persistence.*;
-import java.time.Instant;
 
 @Entity
 @Table(name = "users")
@@ -17,29 +16,21 @@ public class User {
     @Column(nullable = false, unique = true, length = 150)
     private String email;
 
-    @Column(name = "password_hash", nullable = false)
-    private String passwordHash;
+    @Column(nullable = false)
+    private String password;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private Role role;
 
-    @Column(name = "created_at", nullable = false, updatable = false)
-    private Instant createdAt;
-
     protected User() {
     }
 
-    public User(String name, String email, String passwordHash, Role role) {
+    public User(String name, String email, String password, Role role) {
         this.name = name;
         this.email = email;
-        this.passwordHash = passwordHash;
+        this.password = password;
         this.role = role;
-    }
-
-    @PrePersist
-    void onCreate() {
-        this.createdAt = Instant.now();
     }
 
     public Long getId() {
@@ -62,12 +53,12 @@ public class User {
         this.email = email;
     }
 
-    public String getPasswordHash() {
-        return passwordHash;
+    public String getPassword() {
+        return password;
     }
 
-    public void setPasswordHash(String passwordHash) {
-        this.passwordHash = passwordHash;
+    public void setPassword(String password) {
+        this.password = password;
     }
 
     public Role getRole() {
@@ -76,9 +67,5 @@ public class User {
 
     public void setRole(Role role) {
         this.role = role;
-    }
-
-    public Instant getCreatedAt() {
-        return createdAt;
     }
 }

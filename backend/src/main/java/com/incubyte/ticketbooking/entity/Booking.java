@@ -2,8 +2,7 @@ package com.incubyte.ticketbooking.entity;
 
 import jakarta.persistence.*;
 import java.math.BigDecimal;
-import java.time.Instant;
-import java.util.UUID;
+import java.time.LocalDateTime;
 
 @Entity
 @Table(
@@ -19,9 +18,6 @@ public class Booking {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "booking_reference", nullable = false, unique = true, length = 36)
-    private String bookingReference;
-
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "user_id", nullable = false)
     private User user;
@@ -30,44 +26,36 @@ public class Booking {
     @JoinColumn(name = "event_id", nullable = false)
     private Event event;
 
-    @Column(name = "seats_booked", nullable = false)
-    private int seatsBooked;
+    @Column(name = "number_of_tickets", nullable = false)
+    private int numberOfTickets;
 
-    @Column(name = "total_amount", nullable = false, precision = 10, scale = 2)
-    private BigDecimal totalAmount;
+    @Column(name = "total_price", nullable = false, precision = 10, scale = 2)
+    private BigDecimal totalPrice;
+
+    @Column(name = "booking_date_time", nullable = false)
+    private LocalDateTime bookingDateTime;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private BookingStatus status;
 
-    @Column(name = "created_at", nullable = false, updatable = false)
-    private Instant createdAt;
-
-    @Column(name = "updated_at", nullable = false)
-    private Instant updatedAt;
-
     protected Booking() {
     }
 
-    public Booking(User user, Event event, int seatsBooked, BigDecimal totalAmount) {
-        this.bookingReference = "BK-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+    public Booking(User user, Event event, int numberOfTickets, BigDecimal totalPrice) {
         this.user = user;
         this.event = event;
-        this.seatsBooked = seatsBooked;
-        this.totalAmount = totalAmount;
+        this.numberOfTickets = numberOfTickets;
+        this.totalPrice = totalPrice;
+        this.bookingDateTime = LocalDateTime.now();
         this.status = BookingStatus.CONFIRMED;
     }
 
     @PrePersist
     void onCreate() {
-        Instant now = Instant.now();
-        this.createdAt = now;
-        this.updatedAt = now;
-    }
-
-    @PreUpdate
-    void onUpdate() {
-        this.updatedAt = Instant.now();
+        if (this.bookingDateTime == null) {
+            this.bookingDateTime = LocalDateTime.now();
+        }
     }
 
     public void cancel() {
@@ -81,10 +69,6 @@ public class Booking {
         return id;
     }
 
-    public String getBookingReference() {
-        return bookingReference;
-    }
-
     public User getUser() {
         return user;
     }
@@ -93,23 +77,19 @@ public class Booking {
         return event;
     }
 
-    public int getSeatsBooked() {
-        return seatsBooked;
+    public int getNumberOfTickets() {
+        return numberOfTickets;
     }
 
-    public BigDecimal getTotalAmount() {
-        return totalAmount;
+    public BigDecimal getTotalPrice() {
+        return totalPrice;
+    }
+
+    public LocalDateTime getBookingDateTime() {
+        return bookingDateTime;
     }
 
     public BookingStatus getStatus() {
         return status;
-    }
-
-    public Instant getCreatedAt() {
-        return createdAt;
-    }
-
-    public Instant getUpdatedAt() {
-        return updatedAt;
     }
 }

@@ -2,7 +2,6 @@ package com.incubyte.ticketbooking.entity;
 
 import jakarta.persistence.*;
 import java.math.BigDecimal;
-import java.time.Instant;
 import java.time.LocalDateTime;
 
 @Entity
@@ -13,17 +12,23 @@ public class Event {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false, length = 150)
-    private String title;
+    @Column(name = "event_code", nullable = false, unique = true, length = 50)
+    private String eventCode;
 
-    @Column(columnDefinition = "TEXT")
-    private String description;
+    @Column(nullable = false, length = 150)
+    private String name;
 
     @Column(nullable = false, length = 200)
     private String venue;
 
-    @Column(name = "event_date", nullable = false)
-    private LocalDateTime eventDate;
+    @Column(nullable = false, length = 100)
+    private String category;
+
+    @Column(name = "event_date_time", nullable = false)
+    private LocalDateTime eventDateTime;
+
+    @Column(name = "ticket_price", nullable = false, precision = 10, scale = 2)
+    private BigDecimal ticketPrice;
 
     @Column(name = "total_seats", nullable = false)
     private int totalSeats;
@@ -31,41 +36,26 @@ public class Event {
     @Column(name = "available_seats", nullable = false)
     private int availableSeats;
 
-    @Column(nullable = false, precision = 10, scale = 2)
-    private BigDecimal price;
-
-    @Version
-    private Long version;
-
-    @Column(name = "created_at", nullable = false, updatable = false)
-    private Instant createdAt;
-
-    @Column(name = "updated_at", nullable = false)
-    private Instant updatedAt;
-
     protected Event() {
     }
 
-    public Event(String title, String description, String venue, LocalDateTime eventDate, int totalSeats, BigDecimal price) {
-        this.title = title;
-        this.description = description;
+    public Event(
+            String eventCode,
+            String name,
+            String venue,
+            String category,
+            LocalDateTime eventDateTime,
+            BigDecimal ticketPrice,
+            int totalSeats
+    ) {
+        this.eventCode = eventCode;
+        this.name = name;
         this.venue = venue;
-        this.eventDate = eventDate;
+        this.category = category;
+        this.eventDateTime = eventDateTime;
+        this.ticketPrice = ticketPrice;
         this.totalSeats = totalSeats;
         this.availableSeats = totalSeats;
-        this.price = price;
-    }
-
-    @PrePersist
-    void onCreate() {
-        Instant now = Instant.now();
-        this.createdAt = now;
-        this.updatedAt = now;
-    }
-
-    @PreUpdate
-    void onUpdate() {
-        this.updatedAt = Instant.now();
     }
 
     public void reserveSeats(int count) {
@@ -88,24 +78,32 @@ public class Event {
         this.availableSeats += count;
     }
 
+    public void addSeats(int count) {
+        if (count <= 0) {
+            throw new IllegalArgumentException("Seats to add must be positive");
+        }
+        this.totalSeats += count;
+        this.availableSeats += count;
+    }
+
     public Long getId() {
         return id;
     }
 
-    public String getTitle() {
-        return title;
+    public String getEventCode() {
+        return eventCode;
     }
 
-    public void setTitle(String title) {
-        this.title = title;
+    public void setEventCode(String eventCode) {
+        this.eventCode = eventCode;
     }
 
-    public String getDescription() {
-        return description;
+    public String getName() {
+        return name;
     }
 
-    public void setDescription(String description) {
-        this.description = description;
+    public void setName(String name) {
+        this.name = name;
     }
 
     public String getVenue() {
@@ -116,12 +114,28 @@ public class Event {
         this.venue = venue;
     }
 
-    public LocalDateTime getEventDate() {
-        return eventDate;
+    public String getCategory() {
+        return category;
     }
 
-    public void setEventDate(LocalDateTime eventDate) {
-        this.eventDate = eventDate;
+    public void setCategory(String category) {
+        this.category = category;
+    }
+
+    public LocalDateTime getEventDateTime() {
+        return eventDateTime;
+    }
+
+    public void setEventDateTime(LocalDateTime eventDateTime) {
+        this.eventDateTime = eventDateTime;
+    }
+
+    public BigDecimal getTicketPrice() {
+        return ticketPrice;
+    }
+
+    public void setTicketPrice(BigDecimal ticketPrice) {
+        this.ticketPrice = ticketPrice;
     }
 
     public int getTotalSeats() {
@@ -138,25 +152,5 @@ public class Event {
 
     public void setAvailableSeats(int availableSeats) {
         this.availableSeats = availableSeats;
-    }
-
-    public BigDecimal getPrice() {
-        return price;
-    }
-
-    public void setPrice(BigDecimal price) {
-        this.price = price;
-    }
-
-    public Long getVersion() {
-        return version;
-    }
-
-    public Instant getCreatedAt() {
-        return createdAt;
-    }
-
-    public Instant getUpdatedAt() {
-        return updatedAt;
     }
 }

@@ -47,28 +47,31 @@ public class DataInitializer implements CommandLineRunner {
         if (eventRepository.count() == 0) {
             eventRepository.saveAll(List.of(
                     new Event(
+                            "EVT-CRAFT-2027",
                             "Software Craftsmanship Summit 2027",
-                            "Deep-dive sessions on TDD, refactoring, and clean architecture with industry practitioners.",
                             "Pune Convention Center",
+                            "Conference",
                             LocalDateTime.now().plusDays(30).withHour(10).withMinute(0).withSecond(0).withNano(0),
-                            120,
-                            new BigDecimal("799.00")
+                            new BigDecimal("799.00"),
+                            120
                     ),
                     new Event(
+                            "EVT-SPRING-2027",
                             "Spring & Postgres Live Workshop",
-                            "Hands-on workshop covering JPA performance, transactional locking, and REST API testing.",
                             "Bengaluru Tech Park",
+                            "Workshop",
                             LocalDateTime.now().plusDays(45).withHour(14).withMinute(0).withSecond(0).withNano(0),
-                            60,
-                            new BigDecimal("499.00")
+                            new BigDecimal("499.00"),
+                            60
                     ),
                     new Event(
+                            "EVT-INDIE-2027",
                             "Indie Acoustic Evening",
-                            "An intimate evening of live acoustic performances under the stars.",
                             "Mumbai Amphitheatre",
+                            "Music",
                             LocalDateTime.now().plusDays(18).withHour(19).withMinute(30).withSecond(0).withNano(0),
-                            200,
-                            new BigDecimal("350.00")
+                            new BigDecimal("350.00"),
+                            200
                     )
             ));
         }

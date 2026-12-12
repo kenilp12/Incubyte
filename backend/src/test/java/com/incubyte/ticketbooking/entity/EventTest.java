@@ -12,12 +12,13 @@ class EventTest {
 
     private Event createSampleEvent(int totalSeats) {
         return new Event(
+                "EVT-CONF-01",
                 "Spring Craft Conf",
-                "Backend engineering conference",
                 "Pune Convention Center",
+                "Conference",
                 LocalDateTime.now().plusDays(10),
-                totalSeats,
-                new BigDecimal("499.00")
+                new BigDecimal("499.00"),
+                totalSeats
         );
     }
 
@@ -56,5 +57,16 @@ class EventTest {
         assertThatThrownBy(() -> event.releaseSeats(1))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("exceed total seats");
+    }
+
+    @Test
+    void addSeatsIncreasesBothTotalAndAvailableSeats() {
+        Event event = createSampleEvent(10);
+        event.reserveSeats(4);
+
+        event.addSeats(5);
+
+        assertThat(event.getTotalSeats()).isEqualTo(15);
+        assertThat(event.getAvailableSeats()).isEqualTo(11);
     }
 }
