@@ -23,6 +23,12 @@ axiosClient.interceptors.response.use(
     if (status === 401 && !url.includes('/auth/login') && !url.includes('/auth/register')) {
       localStorage.removeItem('token');
       window.dispatchEvent(new Event('auth:unauthorized'));
+    } else if (status === 403) {
+      window.dispatchEvent(
+        new CustomEvent('auth:forbidden', {
+          detail: { message: error.response?.data?.message || 'Access denied (403)' },
+        })
+      );
     }
     return Promise.reject(error);
   }

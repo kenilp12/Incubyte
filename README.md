@@ -38,7 +38,7 @@ EventPass enables attendees to discover upcoming events, search and filter by na
    ```sql
    CREATE DATABASE ticket_booking;
    ```
-3. Schema migrations are managed automatically by Flyway on startup via `backend/src/main/resources/db/migration/V1__init_schema.sql` and `V2__align_assessment_schema.sql`, and Hibernate validates the schema (`spring.jpa.hibernate.ddl-auto: validate`).
+3. Schema migrations are managed automatically by Flyway on startup via `backend/src/main/resources/db/migration/V1__init_schema.sql`, `V2__align_assessment_schema.sql`, and `V3__enforce_user_role_constraint.sql`, and Hibernate validates the schema (`spring.jpa.hibernate.ddl-auto: validate`).
 
 ---
 
@@ -56,9 +56,8 @@ mvn spring-boot:run
 ```
 
 - Backend starts at `http://localhost:8080`.
-- With `SEED_ENABLED=true` (default), `DataInitializer` seeds:
-  - **Admin account:** `admin@eventpass.com` / `Admin@123`
-  - **3 sample upcoming events** (when `events` is empty)
+- **Initial Admin Creation (No Hardcoded Credentials):** Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` (and optionally `ADMIN_NAME`) in `.env` or process environment variables before startup. `DataInitializer` hashes `ADMIN_PASSWORD` with BCrypt, creates the `ADMIN` account only if no account with that email exists, and never promotes an existing public `USER` account.
+- With `SEED_ENABLED=true` (default), `DataInitializer` seeds **3 sample upcoming events** when the `events` table is empty.
 
 ---
 

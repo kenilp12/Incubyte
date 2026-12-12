@@ -35,8 +35,16 @@ export default function HomePage() {
   const [page, setPage] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [accessDenied, setAccessDenied] = useState(() => location.state?.accessDenied || '');
   const [selectedEvent, setSelectedEvent] = useState(null);
   const [bookingSuccess, setBookingSuccess] = useState(null);
+
+  useEffect(() => {
+    if (location.state?.accessDenied) {
+      setAccessDenied(location.state.accessDenied);
+      navigate(location.pathname, { replace: true, state: {} });
+    }
+  }, [location.pathname, location.state, navigate]);
 
   const hasAdvancedFilters = (filters) =>
     Boolean(
@@ -281,7 +289,7 @@ export default function HomePage() {
         </div>
       )}
 
-      <ErrorBanner message={error} onDismiss={() => setError('')} />
+      <ErrorBanner message={accessDenied || error} onDismiss={() => { setAccessDenied(''); setError(''); }} />
 
       {loading ? (
         <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center text-sm text-slate-500">

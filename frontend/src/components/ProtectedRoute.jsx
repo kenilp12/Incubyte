@@ -18,7 +18,13 @@ export default function ProtectedRoute({ children, requireAdmin = false }) {
   }
 
   if (requireAdmin && !isAdmin) {
-    return <Navigate to="/" replace />;
+    return (
+      <Navigate
+        to="/"
+        state={{ accessDenied: 'Administrator permissions are required to access that page.' }}
+        replace
+      />
+    );
   }
 
   return children;

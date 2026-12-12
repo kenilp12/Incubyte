@@ -45,7 +45,11 @@ export default function AdminDashboardPage() {
       setEvents(eventsRes.content || []);
       setBookings(bookingsRes || []);
     } catch (err) {
-      setError(extractApiError(err, 'Failed to load admin dashboard data'));
+      const msg =
+        err?.response?.status === 403
+          ? 'Access denied (403): Administrator permissions are required.'
+          : extractApiError(err, 'Failed to load admin dashboard data');
+      setError(msg);
     } finally {
       setLoading(false);
     }
