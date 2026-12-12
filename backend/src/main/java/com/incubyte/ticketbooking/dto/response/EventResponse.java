@@ -3,33 +3,30 @@ package com.incubyte.ticketbooking.dto.response;
 import com.incubyte.ticketbooking.entity.Event;
 
 import java.math.BigDecimal;
-import java.time.Instant;
 import java.time.LocalDateTime;
 
 public record EventResponse(
         Long id,
-        String title,
-        String description,
+        String eventCode,
+        String name,
         String venue,
-        LocalDateTime eventDate,
+        String category,
+        LocalDateTime eventDateTime,
+        BigDecimal ticketPrice,
         int totalSeats,
-        int availableSeats,
-        BigDecimal price,
-        Instant createdAt,
-        Instant updatedAt
+        int availableSeats
 ) {
     public static EventResponse from(Event event) {
         return new EventResponse(
                 event.getId(),
-                event.getTitle(),
-                event.getDescription(),
+                event.getEventCode(),
+                event.getName(),
                 event.getVenue(),
-                event.getEventDate(),
+                event.getCategory(),
+                event.getEventDateTime(),
+                event.getTicketPrice(),
                 event.getTotalSeats(),
-                event.getAvailableSeats(),
-                event.getPrice(),
-                event.getCreatedAt(),
-                event.getUpdatedAt()
+                event.getAvailableSeats()
         );
     }
 }
