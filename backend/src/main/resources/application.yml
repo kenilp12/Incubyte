@@ -35,3 +35,8 @@ app:
 
   seed:
     enabled: ${SEED_ENABLED:true}
+
+  admin:
+    name: ${ADMIN_NAME:EventPass Admin}
+    email: ${ADMIN_EMAIL:}
+    password: ${ADMIN_PASSWORD:}

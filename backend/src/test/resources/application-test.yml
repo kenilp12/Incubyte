@@ -20,3 +20,7 @@ app:
     allowed-origins: http://localhost:5173
   seed:
     enabled: false
+  admin:
+    name: EventPass Admin
+    email:
+    password:
