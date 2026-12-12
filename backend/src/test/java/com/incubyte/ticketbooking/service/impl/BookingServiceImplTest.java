@@ -48,7 +48,15 @@ class BookingServiceImplTest {
     }
 
     private Event futureEvent(int seats, String price) {
-        return new Event("Tech Talk", "Desc", "Pune", LocalDateTime.now().plusDays(5), seats, new BigDecimal(price));
+        return new Event(
+                "EVT-TECH-01",
+                "Tech Talk",
+                "Pune",
+                "Tech",
+                LocalDateTime.now().plusDays(5),
+                new BigDecimal(price),
+                seats
+        );
     }
 
     @Test
@@ -63,13 +71,13 @@ class BookingServiceImplTest {
         BookingResponse response = bookingService.createBooking("alice@example.com", new BookingRequest(1L, 3));
 
         assertThat(event.getAvailableSeats()).isEqualTo(7);
-        assertThat(response.seatsBooked()).isEqualTo(3);
-        assertThat(response.totalAmount()).isEqualByComparingTo("750.00");
+        assertThat(response.numberOfTickets()).isEqualTo(3);
+        assertThat(response.totalPrice()).isEqualByComparingTo("750.00");
         assertThat(response.status()).isEqualTo(BookingStatus.CONFIRMED);
     }
 
     @Test
-    void createBookingThrowsWhenInsufficientSeats() {
+    void createBookingThrowsWhenInsufficientSeatsAndLeavesAvailableSeatsUnchanged() {
         User alice = user("alice@example.com", Role.USER);
         Event event = futureEvent(2, "250.00");
 
@@ -78,13 +86,69 @@ class BookingServiceImplTest {
 
         assertThatThrownBy(() -> bookingService.createBooking("alice@example.com", new BookingRequest(1L, 5)))
                 .isInstanceOf(InsufficientSeatsException.class);
+        assertThat(event.getAvailableSeats()).isEqualTo(2);
         verify(bookingRepository, never()).save(any());
     }
 
     @Test
-    void createBookingRejectsPastEvent() {
+    void createBookingRejectsZeroTickets() {
+        assertThatThrownBy(() -> bookingService.createBooking("alice@example.com", new BookingRequest(1L, 0)))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("at least 1");
+        verifyNoInteractions(eventRepository, bookingRepository);
+    }
+
+    @Test
+    void createBookingRejectsNegativeTickets() {
+        assertThatThrownBy(() -> bookingService.createBooking("alice@example.com", new BookingRequest(1L, -3)))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("at least 1");
+        verifyNoInteractions(eventRepository, bookingRepository);
+    }
+
+    @Test
+    void createBookingThrowsWhenSoldOutAndLeavesAvailableSeatsZero() {
         User alice = user("alice@example.com", Role.USER);
-        Event pastEvent = new Event("Past", "Desc", "Pune", LocalDateTime.now().minusDays(1), 10, new BigDecimal("100.00"));
+        Event event = futureEvent(5, "250.00");
+        event.reserveSeats(5); // 0 remaining
+
+        when(userRepository.findByEmail("alice@example.com")).thenReturn(Optional.of(alice));
+        when(eventRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(event));
+
+        assertThatThrownBy(() -> bookingService.createBooking("alice@example.com", new BookingRequest(1L, 1)))
+                .isInstanceOf(InsufficientSeatsException.class)
+                .hasMessageContaining("0 seat(s) remaining");
+        assertThat(event.getAvailableSeats()).isZero();
+        verify(bookingRepository, never()).save(any());
+    }
+
+    @Test
+    void createBookingCalculatesTotalPriceAccuratelyAndDecreasesAvailableSeats() {
+        User alice = user("alice@example.com", Role.USER);
+        Event event = futureEvent(12, "199.50");
+
+        when(userRepository.findByEmail("alice@example.com")).thenReturn(Optional.of(alice));
+        when(eventRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(event));
+        when(bookingRepository.save(any(Booking.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        BookingResponse response = bookingService.createBooking("alice@example.com", new BookingRequest(1L, 4));
+
+        assertThat(response.totalPrice()).isEqualByComparingTo("798.00");
+        assertThat(event.getAvailableSeats()).isEqualTo(8);
+    }
+
+    @Test
+    void createBookingRejectsPastEventWithoutModifyingSeats() {
+        User alice = user("alice@example.com", Role.USER);
+        Event pastEvent = new Event(
+                "EVT-PAST",
+                "Past",
+                "Pune",
+                "Tech",
+                LocalDateTime.now().minusDays(1),
+                new BigDecimal("100.00"),
+                10
+        );
 
         when(userRepository.findByEmail("alice@example.com")).thenReturn(Optional.of(alice));
         when(eventRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(pastEvent));
@@ -92,6 +156,8 @@ class BookingServiceImplTest {
         assertThatThrownBy(() -> bookingService.createBooking("alice@example.com", new BookingRequest(1L, 1)))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("past event");
+        assertThat(pastEvent.getAvailableSeats()).isEqualTo(10);
+        verify(bookingRepository, never()).save(any());
     }
 
     @Test
@@ -159,5 +225,31 @@ class BookingServiceImplTest {
         assertThatThrownBy(() -> bookingService.cancelBooking(10L, "alice@example.com"))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("already cancelled");
+    }
+
+    @Test
+    void cancelBookingRejectsPastEventWithoutRestoringSeats() {
+        User alice = user("alice@example.com", Role.USER);
+        Event pastEvent = new Event(
+                "EVT-PAST-02",
+                "Past Event",
+                "Pune",
+                "Tech",
+                LocalDateTime.now().minusDays(1),
+                new BigDecimal("150.00"),
+                10
+        );
+        pastEvent.reserveSeats(3);
+        Booking booking = new Booking(alice, pastEvent, 3, new BigDecimal("450.00"));
+
+        when(bookingRepository.findWithDetailsById(10L)).thenReturn(Optional.of(booking));
+        when(userRepository.findByEmail("alice@example.com")).thenReturn(Optional.of(alice));
+        when(eventRepository.findByIdForUpdate(any())).thenReturn(Optional.of(pastEvent));
+
+        assertThatThrownBy(() -> bookingService.cancelBooking(10L, "alice@example.com"))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("past event");
+        assertThat(pastEvent.getAvailableSeats()).isEqualTo(7);
+        assertThat(booking.getStatus()).isEqualTo(BookingStatus.CONFIRMED);
     }
 }

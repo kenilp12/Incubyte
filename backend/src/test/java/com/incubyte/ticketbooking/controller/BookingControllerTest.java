@@ -18,7 +18,6 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.math.BigDecimal;
-import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -51,19 +50,19 @@ class BookingControllerTest {
     private BookingResponse sampleBooking(BookingStatus status) {
         return new BookingResponse(
                 1L,
-                "BK-1234ABCD",
                 10L,
+                "EVT-CRAFT-01",
                 "Craft Conf",
                 "Pune",
+                "Conference",
                 LocalDateTime.now().plusDays(10),
                 2L,
                 "Alice",
                 "alice@example.com",
                 2,
                 new BigDecimal("500.00"),
-                status,
-                Instant.now(),
-                Instant.now()
+                LocalDateTime.now(),
+                status
         );
     }
 
@@ -85,18 +84,18 @@ class BookingControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(new BookingRequest(10L, 2))))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.bookingReference").value("BK-1234ABCD"))
+                .andExpect(jsonPath("$.eventCode").value("EVT-CRAFT-01"))
                 .andExpect(jsonPath("$.status").value("CONFIRMED"));
     }
 
     @Test
     @WithMockUser(username = "alice@example.com", roles = "USER")
-    void createBookingValidatesSeatCount() throws Exception {
+    void createBookingValidatesTicketCount() throws Exception {
         mockMvc.perform(post("/api/bookings")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(new BookingRequest(10L, 0))))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.fieldErrors.seatsBooked").exists());
+                .andExpect(jsonPath("$.fieldErrors.numberOfTickets").exists());
     }
 
     @Test
@@ -105,9 +104,9 @@ class BookingControllerTest {
         when(bookingService.getMyBookings("alice@example.com"))
                 .thenReturn(List.of(sampleBooking(BookingStatus.CONFIRMED)));
 
-        mockMvc.perform(get("/api/bookings/my"))
+        mockMvc.perform(get("/api/bookings/me"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].eventTitle").value("Craft Conf"));
+                .andExpect(jsonPath("$[0].eventName").value("Craft Conf"));
     }
 
     @Test
@@ -116,7 +115,7 @@ class BookingControllerTest {
         when(bookingService.cancelBooking(1L, "alice@example.com"))
                 .thenReturn(sampleBooking(BookingStatus.CANCELLED));
 
-        mockMvc.perform(patch("/api/bookings/1/cancel"))
+        mockMvc.perform(post("/api/bookings/1/cancel"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("CANCELLED"));
     }
@@ -136,6 +135,6 @@ class BookingControllerTest {
 
         mockMvc.perform(get("/api/bookings"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].bookingReference").value("BK-1234ABCD"));
+                .andExpect(jsonPath("$[0].eventCode").value("EVT-CRAFT-01"));
     }
 }

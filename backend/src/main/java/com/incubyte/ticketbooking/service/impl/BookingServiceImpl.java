@@ -42,32 +42,32 @@ public class BookingServiceImpl implements BookingService {
     @Override
     @Transactional
     public BookingResponse createBooking(String userEmail, BookingRequest request) {
-        User user = findUserByEmail(userEmail);
-        Event event = eventRepository.findByIdForUpdate(request.eventId())
-                .orElseThrow(() -> new ResourceNotFoundException("Event not found with id: " + request.eventId()));
-
-        if (event.getEventDate().isBefore(LocalDateTime.now())) {
-            throw new BadRequestException("Cannot book tickets for a past event");
+        if (request == null || request.numberOfTickets() < 1) {
+            throw new BadRequestException("Number of tickets must be at least 1");
         }
-        if (event.getAvailableSeats() < request.seatsBooked()) {
+
+        User user = findUserByEmail(userEmail);
+        Event event = findEventForUpdate(request.eventId());
+        ensureEventIsUpcoming(event, "Cannot book tickets for a past event");
+
+        if (event.getAvailableSeats() < request.numberOfTickets()) {
             throw new InsufficientSeatsException(
                     "Only " + event.getAvailableSeats() + " seat(s) remaining for this event"
             );
         }
 
-        event.reserveSeats(request.seatsBooked());
-        BigDecimal totalAmount = event.getPrice().multiply(BigDecimal.valueOf(request.seatsBooked()));
+        event.reserveSeats(request.numberOfTickets());
+        BigDecimal totalPrice = event.getTicketPrice().multiply(BigDecimal.valueOf(request.numberOfTickets()));
 
-        Booking booking = new Booking(user, event, request.seatsBooked(), totalAmount);
-        Booking saved = bookingRepository.save(booking);
-        return BookingResponse.from(saved);
+        Booking booking = new Booking(user, event, request.numberOfTickets(), totalPrice);
+        return BookingResponse.from(bookingRepository.save(booking));
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<BookingResponse> getMyBookings(String userEmail) {
         User user = findUserByEmail(userEmail);
-        return bookingRepository.findByUserIdOrderByCreatedAtDesc(user.getId())
+        return bookingRepository.findByUserIdOrderByBookingDateTimeDesc(user.getId())
                 .stream()
                 .map(BookingResponse::from)
                 .toList();
@@ -93,14 +93,11 @@ public class BookingServiceImpl implements BookingService {
             throw new IllegalStateException("Booking is already cancelled");
         }
 
-        Event event = eventRepository.findByIdForUpdate(booking.getEvent().getId())
-                .orElseThrow(() -> new ResourceNotFoundException("Event not found"));
-        if (event.getEventDate().isBefore(LocalDateTime.now())) {
-            throw new BadRequestException("Cannot cancel booking for a past event");
-        }
+        Event event = findEventForUpdate(booking.getEvent().getId());
+        ensureEventIsUpcoming(event, "Cannot cancel booking for a past event");
 
         booking.cancel();
-        event.releaseSeats(booking.getSeatsBooked());
+        event.releaseSeats(booking.getNumberOfTickets());
         return BookingResponse.from(bookingRepository.save(booking));
     }
 
@@ -108,8 +105,8 @@ public class BookingServiceImpl implements BookingService {
     @Transactional(readOnly = true)
     public List<BookingResponse> getAllBookings(Long eventId) {
         List<Booking> bookings = (eventId != null)
-                ? bookingRepository.findByEventIdOrderByCreatedAtDesc(eventId)
-                : bookingRepository.findAllByOrderByCreatedAtDesc();
+                ? bookingRepository.findByEventIdOrderByBookingDateTimeDesc(eventId)
+                : bookingRepository.findAllByOrderByBookingDateTimeDesc();
         return bookings.stream().map(BookingResponse::from).toList();
     }
 
@@ -117,6 +114,17 @@ public class BookingServiceImpl implements BookingService {
         String normalizedEmail = email == null ? "" : email.trim().toLowerCase();
         return userRepository.findByEmail(normalizedEmail)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+    }
+
+    private Event findEventForUpdate(Long eventId) {
+        return eventRepository.findByIdForUpdate(eventId)
+                .orElseThrow(() -> new ResourceNotFoundException("Event not found with id: " + eventId));
+    }
+
+    private void ensureEventIsUpcoming(Event event, String message) {
+        if (event.getEventDateTime().isBefore(LocalDateTime.now())) {
+            throw new BadRequestException(message);
+        }
     }
 
     private Booking findBookingWithDetails(Long bookingId) {

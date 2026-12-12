@@ -71,7 +71,6 @@ class BookingFlowIntegrationTest {
 
     @Test
     void fullEndToEndBookingAndCancellationFlow() throws Exception {
-        // 1. Seed admin and login to get admin JWT
         userRepository.save(new User("Admin", "admin@test.com", passwordEncoder.encode("Admin123!"), Role.ADMIN));
         MvcResult adminLogin = mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -80,7 +79,6 @@ class BookingFlowIntegrationTest {
                 .andReturn();
         String adminToken = readToken(adminLogin);
 
-        // 2. Register regular user and get user JWT
         MvcResult userRegister = mockMvc.perform(post("/api/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(new RegisterRequest("Alice", "alice@test.com", "User123!"))))
@@ -88,14 +86,14 @@ class BookingFlowIntegrationTest {
                 .andReturn();
         String userToken = readToken(userRegister);
 
-        // 3. Admin creates an event
         EventRequest eventRequest = new EventRequest(
+                "EVT-TDD-01",
                 "TDD Bootcamp",
-                "Intensive testing workshop",
                 "Pune",
+                "Workshop",
                 LocalDateTime.now().plusDays(10),
-                10,
-                new BigDecimal("500.00")
+                new BigDecimal("500.00"),
+                10
         );
         MvcResult createEventResult = mockMvc.perform(post("/api/events")
                         .header("Authorization", "Bearer " + adminToken)
@@ -106,28 +104,24 @@ class BookingFlowIntegrationTest {
                 .andReturn();
         Long eventId = objectMapper.readTree(createEventResult.getResponse().getContentAsString()).get("id").asLong();
 
-        // 4. User books 3 seats
         MvcResult bookingResult = mockMvc.perform(post("/api/bookings")
                         .header("Authorization", "Bearer " + userToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(new BookingRequest(eventId, 3))))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.seatsBooked").value(3))
-                .andExpect(jsonPath("$.totalAmount").value(1500.00))
+                .andExpect(jsonPath("$.numberOfTickets").value(3))
+                .andExpect(jsonPath("$.totalPrice").value(1500.00))
                 .andReturn();
         Long bookingId = objectMapper.readTree(bookingResult.getResponse().getContentAsString()).get("id").asLong();
 
-        // 5. Verify event available seats decremented to 7
         mockMvc.perform(get("/api/events/" + eventId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.availableSeats").value(7));
 
-        // 6. Admin cannot delete event with confirmed booking
         mockMvc.perform(delete("/api/events/" + eventId)
                         .header("Authorization", "Bearer " + adminToken))
                 .andExpect(status().isConflict());
 
-        // 7. User cancels booking -> seats restored to 10
         mockMvc.perform(patch("/api/bookings/" + bookingId + "/cancel")
                         .header("Authorization", "Bearer " + userToken))
                 .andExpect(status().isOk())
@@ -137,7 +131,28 @@ class BookingFlowIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.availableSeats").value(10));
 
-        // 8. Admin can now delete the event
+        // Book via POST /api/events/{id}/book
+        MvcResult bookEventResult = mockMvc.perform(post("/api/events/" + eventId + "/book")
+                        .header("Authorization", "Bearer " + userToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"tickets\":2}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.numberOfTickets").value(2))
+                .andExpect(jsonPath("$.totalPrice").value(1000.00))
+                .andExpect(jsonPath("$.bookingDateTime").isNotEmpty())
+                .andExpect(jsonPath("$.status").value("CONFIRMED"))
+                .andReturn();
+        Long extraBookingId = objectMapper.readTree(bookEventResult.getResponse().getContentAsString()).get("id").asLong();
+
+        mockMvc.perform(get("/api/events/" + eventId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.availableSeats").value(8));
+
+        mockMvc.perform(patch("/api/bookings/" + extraBookingId + "/cancel")
+                        .header("Authorization", "Bearer " + userToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELLED"));
+
         mockMvc.perform(delete("/api/events/" + eventId)
                         .header("Authorization", "Bearer " + adminToken))
                 .andExpect(status().isNoContent());
@@ -147,12 +162,13 @@ class BookingFlowIntegrationTest {
     void concurrentBookingsNeverOversellAvailableSeats() throws Exception {
         userRepository.save(new User("Alice", "alice@test.com", passwordEncoder.encode("User123!"), Role.USER));
         Event event = eventRepository.save(new Event(
+                "EVT-CONC-01",
                 "Limited Concert",
-                "Small venue",
                 "Mumbai",
+                "Music",
                 LocalDateTime.now().plusDays(12),
-                5,
-                new BigDecimal("200.00")
+                new BigDecimal("200.00"),
+                5
         ));
 
         int totalRequests = 10;
@@ -192,7 +208,7 @@ class BookingFlowIntegrationTest {
         assertThat(successes).isEqualTo(5);
         assertThat(rejections).isEqualTo(5);
         assertThat(updated.getAvailableSeats()).isZero();
-        assertThat(bookingRepository.findByEventIdOrderByCreatedAtDesc(event.getId())).hasSize(5);
+        assertThat(bookingRepository.findByEventIdOrderByBookingDateTimeDesc(event.getId())).hasSize(5);
     }
 
     private String readToken(MvcResult result) throws Exception {

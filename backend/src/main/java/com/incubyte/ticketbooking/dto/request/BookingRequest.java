@@ -8,8 +8,8 @@ public record BookingRequest(
         @NotNull(message = "Event ID is required")
         Long eventId,
 
-        @Min(value = 1, message = "At least 1 seat must be booked")
-        @Max(value = 20, message = "Cannot book more than 20 seats in a single booking")
-        int seatsBooked
+        @Min(value = 1, message = "At least 1 ticket must be booked")
+        @Max(value = 20, message = "Cannot book more than 20 tickets in a single booking")
+        int numberOfTickets
 ) {
 }

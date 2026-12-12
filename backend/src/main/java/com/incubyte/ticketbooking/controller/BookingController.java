@@ -31,7 +31,7 @@ public class BookingController {
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
-    @GetMapping("/my")
+    @GetMapping({"/me", "/my"})
     public ResponseEntity<List<BookingResponse>> getMyBookings(Authentication authentication) {
         return ResponseEntity.ok(bookingService.getMyBookings(authentication.getName()));
     }
@@ -44,7 +44,7 @@ public class BookingController {
         return ResponseEntity.ok(bookingService.getBookingById(id, authentication.getName()));
     }
 
-    @PatchMapping("/{id}/cancel")
+    @RequestMapping(value = "/{id}/cancel", method = {RequestMethod.POST, RequestMethod.PATCH})
     public ResponseEntity<BookingResponse> cancelBooking(
             @PathVariable Long id,
             Authentication authentication

@@ -4,41 +4,40 @@ import com.incubyte.ticketbooking.entity.Booking;
 import com.incubyte.ticketbooking.entity.BookingStatus;
 
 import java.math.BigDecimal;
-import java.time.Instant;
 import java.time.LocalDateTime;
 
 public record BookingResponse(
         Long id,
-        String bookingReference,
         Long eventId,
-        String eventTitle,
+        String eventCode,
+        String eventName,
         String eventVenue,
-        LocalDateTime eventDate,
+        String eventCategory,
+        LocalDateTime eventDateTime,
         Long userId,
         String userName,
         String userEmail,
-        int seatsBooked,
-        BigDecimal totalAmount,
-        BookingStatus status,
-        Instant createdAt,
-        Instant updatedAt
+        int numberOfTickets,
+        BigDecimal totalPrice,
+        LocalDateTime bookingDateTime,
+        BookingStatus status
 ) {
     public static BookingResponse from(Booking booking) {
         return new BookingResponse(
                 booking.getId(),
-                booking.getBookingReference(),
                 booking.getEvent().getId(),
-                booking.getEvent().getTitle(),
+                booking.getEvent().getEventCode(),
+                booking.getEvent().getName(),
                 booking.getEvent().getVenue(),
-                booking.getEvent().getEventDate(),
+                booking.getEvent().getCategory(),
+                booking.getEvent().getEventDateTime(),
                 booking.getUser().getId(),
                 booking.getUser().getName(),
                 booking.getUser().getEmail(),
-                booking.getSeatsBooked(),
-                booking.getTotalAmount(),
-                booking.getStatus(),
-                booking.getCreatedAt(),
-                booking.getUpdatedAt()
+                booking.getNumberOfTickets(),
+                booking.getTotalPrice(),
+                booking.getBookingDateTime(),
+                booking.getStatus()
         );
     }
 }
