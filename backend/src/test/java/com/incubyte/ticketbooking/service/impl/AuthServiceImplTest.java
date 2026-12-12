@@ -19,6 +19,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.util.Optional;
@@ -62,7 +63,7 @@ class AuthServiceImplTest {
 
         assertThat(saved.getName()).isEqualTo("Alice");
         assertThat(saved.getEmail()).isEqualTo("alice@example.com");
-        assertThat(saved.getPasswordHash()).isEqualTo("hashed-pw");
+        assertThat(saved.getPassword()).isEqualTo("hashed-pw");
         assertThat(saved.getRole()).isEqualTo(Role.USER);
         assertThat(response.token()).isEqualTo("jwt-token");
         assertThat(response.user().email()).isEqualTo("alice@example.com");
@@ -112,5 +113,26 @@ class AuthServiceImplTest {
         when(userRepository.findByEmail("missing@example.com")).thenReturn(Optional.empty());
         assertThatThrownBy(() -> authService.getCurrentUser("missing@example.com"))
                 .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void registerHashesPasswordWithBCryptInsteadOfStoringPlaintext() {
+        BCryptPasswordEncoder realEncoder = new BCryptPasswordEncoder();
+        AuthServiceImpl serviceWithRealEncoder =
+                new AuthServiceImpl(userRepository, realEncoder, jwtService, authenticationManager);
+
+        when(userRepository.existsByEmail("bob@example.com")).thenReturn(false);
+        when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(jwtService.generateToken(any(User.class))).thenReturn("jwt-token");
+
+        serviceWithRealEncoder.register(new RegisterRequest("Bob", "bob@example.com", "PlainPass123!"));
+
+        ArgumentCaptor<User> captor = ArgumentCaptor.forClass(User.class);
+        verify(userRepository).save(captor.capture());
+        String storedPassword = captor.getValue().getPassword();
+
+        assertThat(storedPassword).isNotEqualTo("PlainPass123!");
+        assertThat(storedPassword).startsWith("$2");
+        assertThat(realEncoder.matches("PlainPass123!", storedPassword)).isTrue();
     }
 }
