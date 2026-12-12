@@ -38,7 +38,7 @@ EventPass enables attendees to discover upcoming events, search and filter by na
    ```sql
    CREATE DATABASE ticket_booking;
    ```
-3. Schema migrations are managed automatically by Flyway on startup via `backend/src/main/resources/db/migration/V1__init_schema.sql`, and Hibernate validates the schema (`spring.jpa.hibernate.ddl-auto: validate`).
+3. Schema migrations are managed automatically by Flyway on startup via `backend/src/main/resources/db/migration/V1__init_schema.sql` and `V2__align_assessment_schema.sql`, and Hibernate validates the schema (`spring.jpa.hibernate.ddl-auto: validate`).
 
 ---
 
@@ -105,7 +105,7 @@ npm run dev
 | `POST` | `/api/bookings` | Authenticated | Alternate booking endpoint (`{"eventId": 1, "numberOfTickets": 2}`) |
 | `GET` | `/api/bookings/me` | Authenticated | View current user's booking history (alias: `/api/bookings/my`) |
 | `GET` | `/api/bookings/{id}` | Owner or `ADMIN` | View a single booking |
-| `POST` | `/api/bookings/{id}/cancel` | Owner or `ADMIN` | Cancel an upcoming confirmed booking and restore seats (also accepts `PATCH`) |
+| `POST` | `/api/bookings/{id}/cancel` | Owner only | Cancel an upcoming confirmed booking and restore seats (also accepts `PATCH`) |
 | `GET` | `/api/bookings` | `ADMIN` | View all bookings (optional `?eventId=`) |
 
 ---
@@ -120,12 +120,18 @@ npm run dev
 
 ---
 
-## 9. My AI Usage
+## My AI Usage
 
-- **AI Assistant Used:** Antigravity (Google DeepMind)
+- **AI Tools Identified from Development History:**
+  - **Google Antigravity** — Primary AI coding assistant used throughout planning, backend TDD, database migration setup, frontend development, and business-rule auditing. Sanitized, unedited session exports in their original `.jsonl` format are stored in [`prompts/antigravity/`](prompts/antigravity/).
+  - **ChatGPT** — Not evidenced in the recorded Git history or exported workspace logs at this stage. The [`prompts/chatgpt/`](prompts/chatgpt/) directory is initialized (via `.gitkeep`) to store exported ChatGPT conversations manually if ChatGPT was used outside this workspace; no conversations have been fabricated or reconstructed.
+- **Co-Author Attribution:** AI-assisted commits include `Co-authored-by: Google Antigravity <noreply@google.com>` (using a non-mapping Google noreply placeholder rather than `antigravity@google.com`, which maps to an unrelated personal GitHub account), alongside the session exports in [`prompts/antigravity/`](prompts/antigravity/).
 - **How AI Was Used:**
-  - Architecture planning, milestone breakdown, and database/API contract design.
-  - Implementing backend layers using TDD (writing JUnit 5 / Mockito / MockMvc / integration tests first, verifying failures, and implementing fixes for upcoming-event filtering, `GET /api/events/search`, `POST /api/events/{id}/book`, `GET /api/bookings/me`, `POST /api/bookings/{id}/cancel`, and `POST /api/events/{id}/add-seats`).
-  - Diagnosing the Maven root-vs-`backend/` plugin prefix error (`NoPluginFoundForPrefixException`) and adding Flyway (`flyway-core` + `flyway-database-postgresql`) with `V1__init_schema.sql`.
-  - Building and refining React + Vite + Tailwind CSS + Axios frontend pages and validation.
-- **Verification & Ownership:** All code was reviewed, compiled, and verified locally via `mvn clean verify` and `npm run build`. Complete, unedited AI chat logs are exported in the [`prompts/`](prompts/) directory.
+  - **Architecture & Milestone Planning:** Designing the layered `Controller → Service → Repository → Entity → DTO` backend and incremental milestone breakdown.
+  - **Build & Database Troubleshooting:** Resolving `mvn spring-boot:run` plugin resolution and configuring Flyway (`flyway-core` + `flyway-database-postgresql`) alongside `V1__init_schema.sql` and `V2__align_assessment_schema.sql`.
+  - **TDD Implementation & Business-Rule Audit:** Driving Red-Green-Refactor cycles across authentication/JWT, upcoming event search/filtering, concurrency-safe bookings (`PESSIMISTIC_WRITE`), owner-only cancellation and seat restoration, admin seat management, injectable `Clock` time checks, whole-number ticket validation (`accept-float-as-int: false`), and database constraint error handling.
+  - **Frontend Integration:** Building and wiring the React, Vite, Tailwind CSS v4, and Axios pages and forms.
+- **How Generated Code Was Reviewed and Tested:**
+  - Inspected every generated entity, DTO, service method, controller endpoint, migration script, and test assertion against the Incubyte assessment requirements and business rules before accepting changes.
+  - Verified **RED → GREEN → REFACTOR** behavior with JUnit 5, Mockito, `@WebMvcTest`, `@DataJpaTest`, and `@SpringBootTest` (`MockMvc`) integration suites (`cd backend && mvn clean verify` — 107 tests passing, 0 failures), verified live PostgreSQL schema validation and Tomcat startup (`mvn spring-boot:run`), built the React bundle (`cd frontend && npm run build`), and walked through UI flows in the browser.
+  - Scanned and redacted sensitive `.env` credentials (`DB_PASSWORD`, `JWT_SECRET`) and captured JWT strings from exported histories in [`prompts/antigravity/`](prompts/antigravity/) while keeping the substantive transcripts intact.
